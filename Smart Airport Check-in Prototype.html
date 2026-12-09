@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Smart Airport Check-in Prototype</title>
+<meta name="claude:search" content="Interactive HCI prototype of an airport self-service check-in. Passengers find a booking, pick a seat, add bags, fix details and get a boarding pass. Switch between Express and Guided modes and kiosk or mobile layouts. Looks like a clean airline check-in app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;--bg:#fff;--card:#fff;--tx:#0a0a0a;--mu:#4a5a4e;--pr:#39ff14;--pt:#0a7a0a;--prt:#000;--ok:#39ff14;--er:#d32f2f;--bd:#cfd8d0;--ac:#e6ffe0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme=dark]{--bg:#fff}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif;padding:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px;font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden}.seg button{border:0;background:var(--card);color:var(--tx);padding:8px 12px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--pr);color:var(--prt)}
+#app{margin:auto;background:var(--card);border:1px solid var(--pr);box-shadow:0 0 18px rgba(57,255,20,.25);border-radius:16px;padding:16px;transition:max-width .3s;max-width:380px}
+#app.kiosk{max-width:760px;font-size:20px}
+.prog{display:flex;gap:6px;margin-bottom:14px}.prog button{flex:1;border:0;border-radius:6px;height:10px;background:var(--bd);cursor:pointer;padding:0}.prog .on{background:var(--pr)}.prog .done{background:var(--ok)}
+h2{margin:0 0 4px;font-size:1.3em}.mu{color:var(--mu);font-size:.85em}
+label{display:block;margin:10px 0 4px;font-weight:600}input{width:100%;padding:12px;font-size:1em;border:2px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}input:focus{outline:3px solid var(--pr);border-color:var(--pr)}input.bad{border-color:var(--er)}input.good{border-color:var(--ok)}
+.err{color:var(--er);font-size:.85em;min-height:1.2em}.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.btn{min-height:48px;padding:10px 18px;border-radius:12px;border:2px solid var(--pr);background:var(--pr);color:var(--prt);font-size:1em;font-weight:600;cursor:pointer;width:100%;margin-top:12px}.btn.sec{background:transparent;color:var(--pt)}.btn:hover{box-shadow:0 0 14px var(--pr)}.btn.sec:hover{background:var(--ac)}.seg button[aria-pressed=true]{box-shadow:0 0 10px var(--pr)}.btn:active{transform:scale(.98)}.btn:focus-visible,.seat:focus-visible{outline:3px solid var(--tx);outline-offset:2px}.btn[disabled]{opacity:.7;cursor:progress}
+.sp{display:inline-block;width:16px;height:16px;border:3px solid currentColor;border-top-color:transparent;border-radius:50%;animation:s .7s linear infinite;vertical-align:-3px;margin-right:6px}@keyframes s{to{transform:rotate(360deg)}}
+.seats{display:grid;grid-template-columns:repeat(2,1fr) 24px repeat(2,1fr);gap:6px;margin:10px auto;max-width:300px}.seat{min-height:44px;border-radius:8px;border:2px solid var(--bd);background:var(--bg);color:var(--tx);cursor:pointer;font-weight:600}.seat.xl{border-color:var(--pr);background:var(--ac)}.seat.sel{background:var(--ok);color:#000;box-shadow:0 0 12px var(--ok);border-color:var(--ok)}.seat[disabled]{opacity:.35;text-decoration:line-through;cursor:not-allowed}
+.info{background:var(--ac);border-radius:10px;padding:10px;margin:10px 0;font-size:.9em}
+.step{display:flex;align-items:center;justify-content:center;gap:16px;margin:10px 0}.step button{width:52px;height:52px;border-radius:50%;border:2px solid var(--pr);background:transparent;color:var(--pt);font-size:1.5em;cursor:pointer}.step button[disabled]{opacity:.3}.step b{font-size:1.8em;min-width:2ch;text-align:center}
+.sum{border:1px solid var(--bd);border-radius:10px;padding:10px;margin:8px 0}.sum a{color:var(--pt);cursor:pointer;font-weight:600;background:none;border:0;font-size:1em;padding:6px}
+.pass{border:2px dashed var(--ok);border-radius:14px;padding:14px;text-align:center}.qr{width:96px;height:96px;margin:8px auto;background:repeating-conic-gradient(var(--tx) 0 25%,var(--card) 0 50%) 0 0/12px 12px;border:6px solid var(--card);outline:1px solid var(--bd)}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%}#toast.show{opacity:1}
+.help{background:none;border:0;color:var(--pt);cursor:pointer;font-size:.9em;text-decoration:underline;margin-top:8px}
+</style></head><body>
+<div class="bar"><span class="seg" role="group" aria-label="Mode"><button id="mE" aria-pressed="true">Express</button><button id="mG" aria-pressed="false">Guided</button></span>
+<span class="seg" role="group" aria-label="Device"><button id="dM" aria-pressed="true">Mobile</button><button id="dK" aria-pressed="false">Kiosk</button></span></div>
+<main id="app"><div class="prog" id="prog"></div><div id="view" aria-live="polite"></div></main><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),V=$('#view'),A=$('#app');
+const S={mode:'express',screen:'find',seat:'14C',bags:1,name:'Ayesha Khan',pp:'',booking:false,visited:{}};
+const order=['find','seat','bags','details','summary','pass'];
+const price=()=>S.bags*25+(S.seat&&/^(1|2)\d?[A-D]$/.test(S.seat)&&S.seat.length==2?20:0);
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)}
+function go(s){S.visited[S.screen]=1;S.screen=s;render()}
+function load(btn,txt,fn){btn.disabled=true;btn.innerHTML='<span class="sp"></span>'+txt;setTimeout(fn,800)}
+function prog(){$('#prog').innerHTML=order.map((s,i)=>`<button aria-label="Step ${i+1}: ${s}" class="${S.screen==s?'on':S.visited[s]?'done':''}" onclick="${S.booking?`go('${s}')`:''}"></button>`).join('')}
+const help=`<button class="help" onclick="toast('Staff notified with your current screen – no need to start over')">Need help? Call assistant</button>`;
+const nav=(back,nextLbl,next)=>`<button class="btn" onclick="${next}">${nextLbl}</button>${back?`<button class="btn sec" onclick="go('${back}')">Back (nothing is lost)</button>`:''}${help}`;
+const views={
+find:()=>`<h2>Find your booking</h2><p class="mu">Scan your passport or enter details.</p>
+<button class="btn sec" onclick="this.textContent='Passport read ✓';$('#ref').value='K7QX2P';$('#ln').value='Khan'">Scan passport / booking QR</button>
+<label for="ref">Booking reference</label><input id="ref" placeholder="e.g. K7QX2P" autocomplete="off"><div class="err" id="e1"></div>
+<label for="ln">Last name</label><input id="ln"><div class="err" id="e2"></div>
+<button class="btn" id="go1">Find booking</button>${help}`,
+seat:()=>{let h=`<h2>Choose your seat</h2><p class="mu">Free seats are plain. Blue seats cost $20 extra.</p><div class="seats" role="group" aria-label="Seat map">`;
+for(let r=1;r<=6;r++){for(const c of 'ABCD'){if(c=='C')h+='<span></span>';const id=r+c,xl=r<=2,tk=(r*7+c.charCodeAt(0))%5==0&&id!=S.seat;h+=`<button class="seat ${xl?'xl':''} ${S.seat==id?'sel':''}" ${tk?'disabled aria-label="'+id+' taken"':''} aria-label="Seat ${id}${xl?', extra legroom $20':', free'}" onclick="S.seat='${id}';render();toast('Seat ${id} selected')">${id}</button>`}}
+return h+`</div><div class="info"><b>Why do some seats cost more?</b> Rows 1–2 have 8 cm extra legroom and board first. Tap one to see its price before you commit.</div><p><b>Selected: ${S.seat}</b> · ${/^[12][A-D]$/.test(S.seat)?'+$20':'free'}</p>`+nav(S.mode=='guided'?'find':'summary','Confirm seat',"toast('Saved');go(S.mode=='guided'?'bags':'summary')")},
+bags:()=>`<h2>Checked bags</h2><p class="mu">1 free carry-on included. Checked bags: $25 each, up to 23 kg.</p>
+<div class="step"><button aria-label="Fewer bags" ${S.bags<=0?'disabled':''} onclick="S.bags--;render()">−</button><b>${S.bags}</b><button aria-label="More bags" ${S.bags>=3?'disabled':''} onclick="S.bags++;render()">+</button></div>
+<div class="info">Bag total: <b>$${S.bags*25}</b> — updates instantly, nothing is charged until you confirm.</div>`+nav(S.mode=='guided'?'seat':'summary','Confirm bags',"toast('Saved');go(S.mode=='guided'?'details':'summary')"),
+details:()=>`<h2>Passenger details</h2><p class="mu">✔ Draft saved automatically. Going back never loses your information.</p>
+<label for="nm">Name (as on passport)</label><input id="nm" value="${S.name}" oninput="S.name=this.value;v()"><div class="err" id="en"></div>
+<label for="pp">Passport number</label><input id="pp" value="${S.pp}" placeholder="2 letters + 7 digits" oninput="S.pp=this.value.toUpperCase();v()"><div class="err" id="ep"></div>
+<button class="btn sec" onclick="S.pp='AB1234567';render();toast('Passport number filled from scan')">Fill from passport scan</button>`+nav(S.mode=='guided'?'bags':'summary','Confirm details',"if(v(1)){toast('Saved');go('summary')}"),
+summary:()=>`<h2>Review &amp; confirm</h2><p class="mu">Flight PK 302 · Lahore → Dubai</p>
+<div class="sum row"><span>Seat <b>${S.seat}</b></span><button class="sec" style="all:unset" ></button><a onclick="go('seat')">Change</a></div>
+<div class="sum row"><span>Bags <b>${S.bags}</b> ($${S.bags*25})</span><a onclick="go('bags')">Change</a></div>
+<div class="sum row"><span>${S.name||'—'} · ${S.pp||'passport missing'}</span><a onclick="go('details')">Fix</a></div>
+<p><b>Total due: $${price()}</b></p><button class="btn" id="cf">Confirm &amp; get boarding pass</button>${help}`,
+pass:()=>`<div class="pass"><div style="font-size:2em">✅</div><h2>You're checked in!</h2><b>${S.name}</b><br>PK 302 · Seat ${S.seat} · Gate B12<div class="qr" role="img" aria-label="Boarding pass code"></div><span class="mu">Boards 14:35</span></div>
+<button class="btn" onclick="toast('Pass sent to your phone')">Send to phone</button><button class="btn sec" onclick="toast('Printing…')">Print pass</button><button class="btn sec" onclick="Object.assign(S,{screen:'find',booking:false,visited:{}});S.mode=='express'||0;render()">Start over</button>`};
+function v(sub){const n=$('#nm'),p=$('#pp');if(!n)return 1;let ok=1;const a=n.value.trim().length<3,b=!/^[A-Z]{2}\d{7}$/.test(p.value);
+n.className=a?'bad':'good';$('#en').textContent=a?'Please enter your full name.':'';
+if(p.value||sub){p.className=b?'bad':'good';$('#ep').textContent=b?'Needs 2 letters then 7 digits, e.g. AB1234567':''}return !a&&!b}
+function render(){prog();V.innerHTML=views[S.screen]();
+if(S.screen=='find'){$('#go1').onclick=function(){const r=$('#ref').value.trim(),l=$('#ln').value.trim();
+$('#e1').textContent=r?'':'Enter the 6-character reference on your booking.';$('#e2').textContent=l?'':'Enter the last name on your booking.';
+$('#ref').className=r?'good':'bad';$('#ln').className=l?'good':'bad';if(!r||!l)return;
+load(this,'Finding your booking…',()=>{S.booking=true;toast('Booking found ✓');go(S.mode=='express'?'summary':'seat')})}}
+if(S.screen=='summary')$('#cf').onclick=function(){load(this,'Issuing pass…',()=>go('pass'))}}
+function setMode(m){S.mode=m;$('#mE').setAttribute('aria-pressed',m=='express');$('#mG').setAttribute('aria-pressed',m=='guided');toast(m=='express'?'Express: one review screen, edit only what you need':'Guided: one question per screen');render()}
+function setDev(k){A.classList.toggle('kiosk',k);$('#dK').setAttribute('aria-pressed',k);$('#dM').setAttribute('aria-pressed',!k)}
+$('#mE').onclick=()=>setMode('express');$('#mG').onclick=()=>setMode('guided');$('#dM').onclick=()=>setDev(0);$('#dK').onclick=()=>setDev(1);
+render();
+</script></body></html>
